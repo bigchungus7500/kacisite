@@ -61,7 +61,12 @@ const siteData = {
     // 'https://drive.google.com/file/d/YOUR_FILE_ID/view?usp=sharing',
   ],
   openWhen: [
-    ['its christmas', "Merryyy Christmassss honey i love you sooo much and miss u sooo much omg as of today there's 17 days until i see u which is wayyyyyy tooo long. baby this is our first of so so many christmases together all of which will be soo special and filled with so much love and gifts and spirit and shit. i made this site so you can open it whenever you miss me and see photos of us and listen to one of the love songs alsoooo i got u a Cava gift card that ill send"]
+    ['its christmas', "Merryyy Christmassss honey i love you sooo much and miss u sooo much omg as of today there's 17 days until i see u which is wayyyyyy tooo long. baby this is our first of so so many christmases together all of which will be soo special and filled with so much love and gifts and spirit and shit. i made this site so you can open it whenever you miss me and see photos of us and listen to one of the love songs alsoooo i got u a Cava gift card that ill send"],
+    ['you wish I were there to hold you', `Sweet Kaci, my arms long for your body and my chest to be pinned to yours. I crave the feeling of your skin on mine where we become one. How special it is to feel your shape absorb it into mine (a jigsaw falling into place). I miss when you lay on me, your head delicately resting on my chest where we both find our peace. I miss laying beside you big and little spoon where I can squeeze you and never let you go. I miss when we lay facing each other. Our bodies contained within each other’s arms where we can become one. This feeling is so special my love and I crave it too.
+
+Touch, sweet touch
+
+The day I see you, the significance of the experience will be fully realized. You will feel the warmth of my skin, the safety of my presence, and the love I emanate towards you.`]
   ]
 };
 
@@ -71,11 +76,9 @@ const audio = $('#audio');
 const modal = $('#modal');
 const modalTitle = $('#modal-title');
 const modalBody = $('#modal-body');
-const picker = $('#audio-picker');
 const progress = $('#progress');
 const play = $('#play');
-const objectUrls = new Map();
-let currentTrack = 0, shuffle = false, repeat = false, pendingAudio = 0, activeModal = '', toastTimer;
+let currentTrack = 0, shuffle = false, repeat = false, toastTimer;
 // The opening photo is IMG_0299, which is also in the Drive memory list.
 let lastRandomSource = 'https://drive.google.com/file/d/1Rr6rg9-wNMFFyngML1h3BMH5qW_SlMkv/view';
 let favoriteTracks = new Set();
@@ -91,12 +94,6 @@ function element(tag, className, text) {
   if (text !== undefined) item.textContent = text;
   return item;
 }
-function modalButton(text, onClick, secondary = false) {
-  const button = element('button', `modal-button${secondary ? ' secondary' : ''}`, text);
-  button.type = 'button';
-  button.addEventListener('click', onClick);
-  return button;
-}
 function toast(message) {
   const box = $('#toast'); box.textContent = message; box.hidden = false;
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { box.hidden = true; }, 3600);
@@ -108,21 +105,19 @@ function jumpTo(id) {
   target.scrollIntoView({ behavior: 'smooth', block: 'start' });
   if (id === 'mix') $('#play').focus({preventScroll:true});
 }
-function showModal(title, mode) {
-  activeModal = mode;
+function showModal(title) {
   modalTitle.textContent = title;
   modalBody.replaceChildren();
   if (!modal.open) modal.showModal();
   modalBody.scrollTop = 0;
 }
-function closeModal() { if (modal.open) modal.close(); activeModal = ''; }
+function closeModal() { if (modal.open) modal.close(); }
 $('#close-modal').addEventListener('click', closeModal);
 modal.addEventListener('click', e => { if (e.target === modal) closeModal(); });
-modal.addEventListener('close', () => { activeModal = ''; });
 
 function openLetter() {
-  $('#letter-window').classList.remove('minimized','closed');
-  showModal('love_letter.txt', 'letter');
+  $('#letter-window').classList.remove('minimized');
+  showModal('love_letter.txt');
   modalBody.append(element('h3', '', `To ${siteData.names.to},`));
   for (const paragraph of siteData.letter) modalBody.append(element('p', '', paragraph));
   const signature = element('p', '', 'Your biggest lover,');
@@ -152,7 +147,6 @@ function driveImage(source) {
 function showRandomMemory() {
   const gallery = getRandomMemories();
   const display = $('#random-memory-display');
-  $('#scrapbook').classList.add('is-random');
   display.replaceChildren(); display.hidden = false;
   if (!gallery.length) {
     display.append(element('p', 'random-memory-status', 'No memories yet. Add photos to the memories folder and run refresh-memories.cmd.'));
@@ -175,49 +169,25 @@ function showRandomMemory() {
   if (memory.caption) display.append(element('p', 'random-memory-caption', memory.caption));
 }
 function showOpenWhen() {
-  showModal('open_when / envelopes', 'openwhen');
+  showModal('open_when / envelopes');
   modalBody.append(element('h3', '', 'Open when...'));
   const list = element('div','open-when-list');
   for (const [title, message] of siteData.openWhen) {
     const envelope = element('details');
-    envelope.append(element('summary','',title), element('p','',message));
+    envelope.append(element('summary','',title));
+    for (const paragraph of message.split(/\n\s*\n/)) envelope.append(element('p','',paragraph));
     list.append(envelope);
   }
   modalBody.append(list);
 }
-function showTrackInfo() {
-  showModal('our_mix / track info', 'trackinfo');
-  const track = siteData.tracks[currentTrack];
-  modalBody.append(element('h3', '', track.title), element('p', '', track.note || ''));
-}
-function showFavorites() {
-  showModal('our_mix / favorites', 'favorites');
-  modalBody.append(element('h3', '', 'Your favorites.'));
-  const liked = siteData.tracks.map((track, index) => ({track, index})).filter(({index}) => favoriteTracks.has(index));
-  if (!liked.length) { modalBody.append(element('p', '', 'Tap the heart beside a track to save it here.')); return; }
-  for (const {track, index} of liked) {
-    const row = element('div', 'song-upload');
-    row.append(element('span', '', track.title), modalButton('Play', () => {closeModal(); selectTrack(index); tryPlay();}));
-    modalBody.append(row);
-  }
-}
-function showAudio() {
-  showModal('our_mix / add songs', 'audio');
-  modalBody.append(element('h3', '', 'Make it our mix.'), element('p', '', 'Choose an audio file for any track. Files loaded here stay on this device for this session.'));
-  siteData.tracks.forEach((track, index) => {
-    const row = element('div', 'song-upload'); row.append(element('span', '', `${String(index+1).padStart(2,'0')}  ${track.title}`));
-    row.append(modalButton(track.src ? 'Replace' : 'Choose file', () => { pendingAudio = index; picker.click(); })); modalBody.append(row);
-  });
-}
-const pages = {letter:openLetter, openwhen:showOpenWhen, random:showRandomMemory, audio:showAudio, trackinfo:showTrackInfo, favorites:showFavorites};
+const pages = {letter:openLetter, openwhen:showOpenWhen, random:showRandomMemory};
 $$('[data-open]').forEach(button => button.addEventListener('click', () => pages[button.dataset.open]?.()));
 $$('[data-jump]').forEach(button => button.addEventListener('click', () => jumpTo(button.dataset.jump)));
 $$('[data-window]').forEach(button => button.addEventListener('click', () => $('#hero').classList.toggle('is-hidden', button.dataset.window !== 'maximize')));
 $$('[data-letter-window]').forEach(button => button.addEventListener('click', () => {
   const letterWindow = $('#letter-window');
   if (button.dataset.letterWindow === 'minimize') letterWindow.classList.toggle('minimized');
-  if (button.dataset.letterWindow === 'maximize') letterWindow.classList.remove('minimized','closed');
-  if (button.dataset.letterWindow === 'close') { letterWindow.classList.add('closed'); toast('Open love_letter.txt to restore your letter.'); }
+  if (button.dataset.letterWindow === 'maximize') letterWindow.classList.remove('minimized');
 }));
 
 function renderTracks() {
@@ -263,9 +233,9 @@ function selectTrack(index, autoplay = false) {
 }
 async function tryPlay() {
   const track=siteData.tracks[currentTrack];
-  if (!track.src) { pendingAudio=currentTrack; showAudio(); toast('Choose an audio file to play this track.'); return; }
+  if (!track.src) { toast('This song has no audio file configured.'); return; }
   if (audio.dataset.track !== String(currentTrack)) selectTrack(currentTrack);
-  try { await audio.play(); } catch (_) { toast('Song not available. Check the MP3 path in script.js or choose an audio file.'); }
+  try { await audio.play(); } catch (_) { toast('Song not available. Check the audio file path in script.js.'); }
 }
 play.addEventListener('click', () => { if (audio.paused) tryPlay(); else audio.pause(); });
 function nextIndex(direction = 1) {
@@ -282,10 +252,4 @@ audio.addEventListener('timeupdate', updateProgress);
 audio.addEventListener('play', refreshPlayer);
 audio.addEventListener('pause', refreshPlayer);
 audio.addEventListener('ended', () => { const next=nextIndex();selectTrack(next, Boolean(siteData.tracks[next].src)); });
-function rememberObjectUrl(key, file) { if(objectUrls.has(key)) URL.revokeObjectURL(objectUrls.get(key));const url=URL.createObjectURL(file);objectUrls.set(key,url);return url; }
-picker.addEventListener('change', () => {
-  const file=picker.files[0]; if(!file)return;
-  const index=pendingAudio;siteData.tracks[index].src=rememberObjectUrl(`audio:${index}`,file);
-  audio.dataset.track=''; selectTrack(index); showAudio(); toast('Song added. Press play to listen.');picker.value='';
-});
 selectTrack(0);
